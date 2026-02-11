@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Maestros - Admin</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 min-h-screen">
+
+    <nav class="bg-slate-800 text-white p-4 shadow-lg flex justify-between items-center">
+        <div class="flex items-center gap-4">
+            <a href="admin.html" class="text-sm bg-slate-700 px-3 py-1 rounded hover:bg-slate-600">← Volver a Búsqueda</a>
+            <h1 class="font-bold">Panel de Configuración</h1>
+        </div>
+        <button onclick="cerrarSesion()" class="text-sm text-red-400 font-medium">Cerrar Sesión</button>
+    </nav>
+
+    <div class="max-w-5xl mx-auto p-6">
+        <div class="flex border-b border-gray-300 mb-6">
+            <button onclick="switchTab('usuarios')" id="tabUser" class="py-2 px-6 border-b-2 border-blue-600 text-blue-600 font-bold">USUARIOS</button>
+            <button onclick="switchTab('clientes')" id="tabClient" class="py-2 px-6 text-gray-500 font-bold">CLIENTES</button>
+        </div>
+
+        <div id="secUsuarios" class="space-y-6">
+            <div class="bg-white p-6 rounded-xl shadow-sm grid grid-cols-1 md:grid-cols-4 gap-4 items-end border border-gray-200">
+                <div>
+                    <label class="block text-xs font-bold text-gray-600">Nombre Completo</label>
+                    <input type="text" id="uNombre" class="w-full p-2 border rounded">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-600">ID Acceso</label>
+                    <input type="text" id="uId" class="w-full p-2 border rounded">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-600">Contraseña</label>
+                    <input type="text" id="uPass" class="w-full p-2 border rounded">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-600">Rol</label>
+                    <select id="uRol" class="w-full p-2 border rounded">
+                        <option value="almacen">Almacén</option>
+                        <option value="admin">Administrador</option>
+                    </select>
+                </div>
+                <button onclick="crearUsuario()" class="md:col-span-4 bg-blue-600 text-white p-2 rounded font-bold hover:bg-blue-700 transition">REGISTRAR USUARIO</button>
+            </div>
+            <div class="bg-white rounded-xl shadow-sm overflow-hidden border border-gray-200">
+                <table class="w-full text-left">
+                    <thead class="bg-gray-50 border-b">
+                        <tr>
+                            <th class="p-4">ID</th>
+                            <th class="p-4">Nombre</th>
+                            <th class="p-4">Rol</th>
+                            <th class="p-4">Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaUsuarios"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="secClientes" class="hidden space-y-6">
+            <div class="bg-white p-6 rounded-xl shadow-sm grid grid-cols-1 md:grid-cols-3 gap-4 items-end border border-gray-200">
+                <div>
+                    <label class="block text-xs font-bold text-gray-600">NIT</label>
+                    <input type="text" id="cNit" class="w-full p-2 border rounded">
+                </div>
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-bold text-gray-600">Razón Social</label>
+                    <input type="text" id="cRazon" class="w-full p-2 border rounded">
+                </div>
+                <button onclick="crearCliente()" class="md:col-span-3 bg-green-600 text-white p-2 rounded font-bold hover:bg-green-700 transition">REGISTRAR CLIENTE</button>
+            </div>
+            <div class="bg-white rounded-xl shadow-sm overflow-hidden border border-gray-200">
+                <table class="w-full text-left">
+                    <thead class="bg-gray-50 border-b">
+                        <tr>
+                            <th class="p-4">NIT</th>
+                            <th class="p-4">Razón Social</th>
+                            <th class="p-4">Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaClientes"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // REEMPLAZA CON TUS CREDENCIALES
+        const _supabase = supabase.createClient('https://bhqncczvzykevyfaygiq.supabase.co', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJocW5jY3p2enlrZXZ5ZmF5Z2lxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA4MTk3MDgsImV4cCI6MjA4NjM5NTcwOH0.4d22pehxLRlce9r4xkvkryk0WQ_pMs5ijHuOuZCoexg');
+
+        document.addEventListener('DOMContentLoaded', () => {
+            cargarUsuarios();
+            cargarClientes();
+        });
+
+        function switchTab(tab) {
+            document.getElementById('secUsuarios').classList.toggle('hidden', tab !== 'usuarios');
+            document.getElementById('secClientes').classList.toggle('hidden', tab !== 'clientes');
+            
+            document.getElementById('tabUser').className = tab === 'usuarios' ? 'py-2 px-6 border-b-2 border-blue-600 text-blue-600 font-bold' : 'py-2 px-6 text-gray-500 font-bold';
+            document.getElementById('tabClient').className = tab === 'clientes' ? 'py-2 px-6 border-b-2 border-green-600 text-green-600 font-bold' : 'py-2 px-6 text-gray-500 font-bold';
+        }
+
+        // --- LÓGICA USUARIOS ---
+        async function cargarUsuarios() {
+            const { data } = await _supabase.from('usuarios_app').select('*').order('nombre_completo');
+            const tbody = document.getElementById('tablaUsuarios');
+            tbody.innerHTML = data.map(u => `
+                <tr class="border-b ${u.estado === 0 ? 'bg-gray-50 opacity-60' : ''}">
+                    <td class="p-4 font-mono text-sm">${u.id_acceso}</td>
+                    <td class="p-4">${u.nombre_completo}</td>
+                    <td class="p-4">
+                        <span class="px-2 py-1 text-xs rounded ${u.rol === 'admin' ? 'bg-purple-100 text-purple-700' : 'bg-orange-100 text-orange-700'}">
+                            ${u.rol}
+                        </span>
+                    </td>
+                    <td class="p-4">
+                        <button onclick="cambiarEstado('usuarios_app', 'id_acceso', '${u.id_acceso}', ${u.estado === 1 ? 0 : 1})" 
+                                class="text-xs font-bold ${u.estado === 1 ? 'text-red-500' : 'text-green-500'}">
+                            ${u.estado === 1 ? 'Inactivar' : 'Activar'}
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        async function crearUsuario() {
+            const user = {
+                id_acceso: document.getElementById('uId').value.trim(),
+                nombre_completo: document.getElementById('uNombre').value.trim(),
+                password: document.getElementById('uPass').value.trim(),
+                rol: document.getElementById('uRol').value,
+                estado: 1
+            };
+            if(!user.id_acceso || !user.password) return alert("ID y Password son obligatorios");
+            const { error } = await _supabase.from('usuarios_app').insert([user]);
+            if (error) alert("Error: " + error.message);
+            else { alert("Usuario creado"); cargarUsuarios(); }
+        }
+
+        // --- LÓGICA CLIENTES ---
+        async function cargarClientes() {
+            const { data } = await _supabase.from('clientes').select('*').order('razon_social');
+            const tbody = document.getElementById('tablaClientes');
+            tbody.innerHTML = data.map(c => `
+                <tr class="border-b ${c.estado === 0 ? 'bg-red-50 opacity-60' : ''}">
+                    <td class="p-4 font-mono text-sm">${c.nit}</td>
+                    <td class="p-4 uppercase">${c.razon_social}</td>
+                    <td class="p-4">
+                        <button onclick="cambiarEstado('clientes', 'nit', '${c.nit}', ${c.estado === 1 ? 0 : 1})" 
+                                class="text-xs font-bold ${c.estado === 1 ? 'text-red-500' : 'text-green-500'}">
+                            ${c.estado === 1 ? 'Inactivar' : 'Activar'}
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        async function crearCliente() {
+            const client = {
+                nit: document.getElementById('cNit').value.trim(),
+                razon_social: document.getElementById('cRazon').value.trim(),
+                estado: 1
+            };
+            if(!client.nit || !client.razon_social) return alert("NIT y Razón Social son obligatorios");
+            const { error } = await _supabase.from('clientes').insert([client]);
+            if (error) alert("Error: " + error.message);
+            else { alert("Cliente registrado"); cargarClientes(); }
+        }
+
+        // FUNCIÓN UNIVERSAL PARA CAMBIAR ESTADO
+        async function cambiarEstado(tabla, campoId, valor, nuevoEstado) {
+            const accion = nuevoEstado === 1 ? 'activar' : 'inactivar';
+            if(!confirm(`¿Deseas ${accion} este registro?`)) return;
+
+            const { error } = await _supabase
+                .from(tabla)
+                .update({ estado: nuevoEstado })
+                .eq(campoId, valor);
+
+            if (error) alert("Error: " + error.message);
+            else { cargarUsuarios(); cargarClientes(); }
+        }
+
+        function cerrarSesion() { localStorage.clear(); window.location.href = "login.html"; }
+    </script>
+</body>
+</html>

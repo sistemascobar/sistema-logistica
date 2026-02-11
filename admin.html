@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel de Administración - Buscar Orden</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+    <nav class="bg-blue-700 text-white p-4 shadow-md flex justify-between items-center">
+		<div class="flex items-center gap-6">
+			<h1 class="text-xl font-bold">Logística Admin</h1>
+			<a href="gestion.html" class="flex items-center gap-2 bg-blue-800 hover:bg-blue-900 px-3 py-1.5 rounded-lg text-sm transition-all border border-blue-600">
+				⚙️ Gestión de Maestros
+			</a>
+		</div>
+		<div class="flex items-center gap-4">
+			<span id="userName" class="text-sm border-r pr-4 hidden md:inline">Admin</span>
+			<button onclick="cerrarSesion()" class="bg-red-500 hover:bg-red-600 px-3 py-1 rounded text-sm transition">
+				Cerrar Sesión
+			</button>
+		</div>
+	</nav>
+
+    <div class="max-w-6xl mx-auto p-6">
+        <div class="bg-white p-6 rounded-xl shadow-sm mb-8 flex flex-col md:flex-row gap-4 items-end">
+            <div class="flex-1 w-full">
+                <label class="block text-sm font-medium text-gray-700 mb-1">Buscar por Número de Orden</label>
+                <input type="text" id="inputBusqueda" placeholder="Ingrese el número de orden..." 
+                    class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+            </div>
+            <button onclick="buscarOrden()" class="w-full md:w-40 bg-blue-600 hover:bg-blue-700 text-white p-3 rounded-lg font-bold transition">
+                🔍 BUSCAR
+            </button>
+        </div>
+
+        <div id="resultadoBusqueda" class="hidden animate-fade-in">
+            <div class="bg-white rounded-xl shadow-md overflow-hidden">
+                <div class="bg-gray-100 p-4 border-b flex flex-col md:flex-row justify-between gap-4">
+                    <div>
+                        <p class="text-sm text-gray-500 uppercase font-bold">Orden</p>
+                        <h3 id="resOrden" class="text-2xl font-black text-blue-800">---</h3>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-500 uppercase font-bold">Cliente</p>
+                        <p id="resCliente" class="text-lg font-medium text-gray-800">---</p>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-500 uppercase font-bold">NIT</p>
+                        <p id="resNit" class="text-lg font-medium text-gray-800">---</p>
+                    </div>
+                </div>
+
+                <div class="p-6">
+                    <p class="text-gray-700 font-bold mb-4 italic">Registro Fotográfico del Despacho:</p>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6" id="contenedorFotos">
+                        </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="msgNoEncontrado" class="text-center py-20 text-gray-400 hidden">
+            <p class="text-xl">No se encontró ninguna orden con ese número.</p>
+        </div>
+    </div>
+
+    <script>
+        // 1. CONFIGURACIÓN SUPABASE
+        const _supabase = supabase.createClient('https://bhqncczvzykevyfaygiq.supabase.co', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJocW5jY3p2enlrZXZ5ZmF5Z2lxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA4MTk3MDgsImV4cCI6MjA4NjM5NTcwOH0.4d22pehxLRlce9r4xkvkryk0WQ_pMs5ijHuOuZCoexg');
+
+        // 2. VALIDACIÓN DE SESIÓN
+        const usuario = JSON.parse(localStorage.getItem('usuarioLogueado'));
+        if (!usuario || usuario.rol !== 'admin') {
+            window.location.href = "index.html";
+        } else {
+            document.getElementById('userName').innerText = usuario.nombre_completo;
+        }
+
+        async function buscarOrden() {
+            const ordenABuscar = document.getElementById('inputBusqueda').value.trim();
+            if (!ordenABuscar) return;
+
+            const resDiv = document.getElementById('resultadoBusqueda');
+            const noResDiv = document.getElementById('msgNoEncontrado');
+            const fotosDiv = document.getElementById('contenedorFotos');
+
+            try {
+                // Consulta: Unimos despachos con clientes para traer la Razón Social
+                const { data, error } = await _supabase
+                    .from('despachos')
+                    .select(`
+                        *,
+                        clientes (razon_social)
+                    `)
+                    .eq('numero_orden', ordenABuscar)
+                    .single();
+
+                if (error || !data) {
+                    resDiv.classList.add('hidden');
+                    noResDiv.classList.remove('hidden');
+                    return;
+                }
+
+                // Llenar datos básicos
+                noResDiv.classList.add('hidden');
+                resDiv.classList.remove('hidden');
+                document.getElementById('resOrden').innerText = data.numero_orden;
+                document.getElementById('resNit').innerText = data.nit_cliente;
+                document.getElementById('resCliente').innerText = data.clientes.razon_social;
+
+                // Limpiar y cargar fotos
+                fotosDiv.innerHTML = "";
+                const fotos = [data.url_foto1, data.url_foto2, data.url_foto3];
+                
+                fotos.forEach((url, index) => {
+                    if (url) {
+                        fotosDiv.innerHTML += `
+                            <div class="group relative overflow-hidden rounded-lg shadow-lg border border-gray-200">
+                                <img src="${url}" class="w-full h-64 object-cover cursor-zoom-in" onclick="window.open('${url}', '_blank')">
+                                <div class="absolute bottom-0 left-0 right-0 bg-black/50 text-white text-xs p-2 text-center">FOTO ${index + 1}</div>
+                            </div>
+                        `;
+                    }
+                });
+
+            } catch (err) {
+                alert("Error en la búsqueda");
+            }
+        }
+
+        function cerrarSesion() {
+            localStorage.removeItem('usuarioLogueado');
+            window.location.href = "index.html";
+        }
+    </script>
+</body>
+</html>

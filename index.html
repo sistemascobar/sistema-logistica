@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Sistema Logístico</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-900 flex items-center justify-center min-h-screen p-4">
+
+    <div class="max-w-sm w-full bg-white p-8 rounded-2xl shadow-2xl">
+        <div class="text-center mb-8">
+            <h1 class="text-3xl font-bold text-slate-800">Bienvenido</h1>
+            <p class="text-slate-500">Ingresa tus credenciales</p>
+        </div>
+
+        <div class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700">ID de Usuario</label>
+                <input type="text" id="userId" class="w-full p-3 border border-gray-300 rounded-lg mt-1 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Ej: admin01">
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-700">Contraseña</label>
+                <input type="password" id="password" class="w-full p-3 border border-gray-300 rounded-lg mt-1 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="••••••••">
+            </div>
+
+            <button onclick="iniciarSesion()" id="btnLogin" class="w-full bg-blue-600 hover:bg-blue-700 text-white p-3 rounded-lg font-bold transition-all shadow-lg">
+                INGRESAR
+            </button>
+        </div>
+        
+        <p id="msgError" class="text-red-500 text-sm text-center mt-4 hidden">ID o contraseña incorrectos</p>
+    </div>
+
+    <script>
+        // Configuración de Supabase (Usa tus mismas credenciales)
+        const _supabase = supabase.createClient('https://bhqncczvzykevyfaygiq.supabase.co', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJocW5jY3p2enlrZXZ5ZmF5Z2lxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA4MTk3MDgsImV4cCI6MjA4NjM5NTcwOH0.4d22pehxLRlce9r4xkvkryk0WQ_pMs5ijHuOuZCoexg');
+
+        async function iniciarSesion() {
+            const userId = document.getElementById('userId').value;
+            const pass = document.getElementById('password').value;
+            const btn = document.getElementById('btnLogin');
+            const msgError = document.getElementById('msgError');
+
+            if(!userId || !pass) return alert("Completa todos los campos");
+
+            btn.innerText = "VERIFICANDO...";
+            btn.disabled = true;
+            msgError.classList.add('hidden');
+
+            try {
+                // Buscamos el usuario en nuestra tabla personalizada
+                // En login.html, modificar la consulta de inicio de sesión:
+			const { data, error } = await _supabase
+				.from('usuarios_app')
+				.select('*')
+				.eq('id_acceso', userId)
+				.eq('password', pass) // !!CAMBIAR POR HASH
+				.eq('estado', 1) // <--- SOLO USUARIOS ACTIVOS
+				.single();
+
+                if (error || !data) {
+                    msgError.classList.remove('hidden');
+                } else {
+                    // GUARDAR SESIÓN: Guardamos el objeto del usuario en el navegador
+                    localStorage.setItem('usuarioLogueado', JSON.stringify(data));
+
+                    // REDIRECCIÓN SEGÚN ROL
+                    if (data.rol === 'admin') {
+                        window.location.href = "admin.html"; // Página de búsqueda/admin
+                    } else {
+                        window.location.href = "registro.html"; // Tu página de despacho
+                    }
+                }
+            } catch (err) {
+                alert("Error de conexión");
+            } finally {
+                btn.innerText = "INGRESAR";
+                btn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>

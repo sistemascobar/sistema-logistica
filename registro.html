@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registro de Despacho</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/browser-image-compression@2.0.2/dist/browser-image-compression.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .preview-img { width: 100%; h-40; object-fit: cover; border-radius: 0.5rem; }
+        .btn-remove { position: absolute; top: -10px; right: -10px; background: #ef4444; color: white; border-radius: 999px; padding: 2px 8px; font-size: 12px; }
+    </style>
+</head>
+<body class="bg-gray-100 p-4">
+
+    <div class="max-w-md mx-auto bg-white p-6 rounded-xl shadow-lg">
+        <h2 class="text-2xl font-bold mb-4 text-blue-600 text-center">Nuevo Despacho</h2>
+        
+        <div class="space-y-4">
+            <input type="text" id="orden" placeholder="Número de Orden" class="w-full p-3 border rounded shadow-sm">
+            <input type="text" id="nit" placeholder="NIT Cliente" class="w-full p-3 border rounded shadow-sm">
+            <input type="text" id="nombreCliente" placeholder="Razón Social" class="w-full p-3 border bg-gray-50 text-gray-500 rounded" readonly>
+
+            <div class="grid grid-cols-1 gap-6 pt-2">
+                <div class="relative border-2 border-dashed border-gray-300 p-4 rounded-lg text-center">
+                    <input type="file" id="foto1" accept="image/*" capture="environment" class="hidden" onchange="previsualizar(this, 'prev1')">
+                    <label for="foto1" id="label-foto1" class="cursor-pointer text-blue-500 font-medium">📸 Tomar Foto 1</label>
+                    <div id="wrapper-prev1" class="hidden relative mt-2">
+                        <img id="prev1" class="preview-img">
+                        <button onclick="eliminarFoto('foto1', 'wrapper-prev1')" class="btn-remove shadow-lg">X</button>
+                    </div>
+                </div>
+
+                <div class="relative border-2 border-dashed border-gray-300 p-4 rounded-lg text-center">
+                    <input type="file" id="foto2" accept="image/*" capture="environment" class="hidden" onchange="previsualizar(this, 'prev2')">
+                    <label for="foto2" id="label-foto2" class="cursor-pointer text-blue-500 font-medium">📸 Tomar Foto 2</label>
+                    <div id="wrapper-prev2" class="hidden relative mt-2">
+                        <img id="prev2" class="preview-img">
+                        <button onclick="eliminarFoto('foto2', 'wrapper-prev2')" class="btn-remove shadow-lg">X</button>
+                    </div>
+                </div>
+
+                <div class="relative border-2 border-dashed border-gray-300 p-4 rounded-lg text-center">
+                    <input type="file" id="foto3" accept="image/*" capture="environment" class="hidden" onchange="previsualizar(this, 'prev3')">
+                    <label for="foto3" id="label-foto3" class="cursor-pointer text-blue-500 font-medium">📸 Tomar Foto 3</label>
+                    <div id="wrapper-prev3" class="hidden relative mt-2">
+                        <img id="prev3" class="preview-img">
+                        <button onclick="eliminarFoto('foto3', 'wrapper-prev3')" class="btn-remove shadow-lg">X</button>
+                    </div>
+                </div>
+            </div>
+
+            <button onclick="guardarDespacho()" id="btnGuardar" class="w-full bg-green-600 hover:bg-green-700 text-white p-4 rounded-lg font-bold shadow-md transition-all mt-4">
+                GUARDAR REGISTRO
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // 1. CONFIGURACIÓN SUPABASE
+        const _supabase = supabase.createClient('https://bhqncczvzykevyfaygiq.supabase.co', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJocW5jY3p2enlrZXZ5ZmF5Z2lxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA4MTk3MDgsImV4cCI6MjA4NjM5NTcwOH0.4d22pehxLRlce9r4xkvkryk0WQ_pMs5ijHuOuZCoexg');
+
+        // SEGURIDAD: Obtenemos el usuario del localStorage (se llenará cuando hagas el Login)
+        const usuarioActivo = JSON.parse(localStorage.getItem('usuarioLogueado'));
+
+		if (!usuarioActivo) {
+			window.location.href = "index.html"; // Si no hay login, fuera.
+		} else if (usuarioActivo.rol !== 'almacen' && usuarioActivo.rol !== 'admin') {
+			alert("No tienes permisos para esta sección");
+			window.location.href = "index.html";
+		}
+
+        // 2. LÓGICA AUTOCOMPLETAR CLIENTE
+		document.getElementById('nit').addEventListener('blur', async (e) => {
+			const nit = e.target.value;
+			if(!nit) return;
+			const { data } = await _supabase
+				.from('clientes')
+				.select('razon_social')
+				.eq('nit', nit)
+				.eq('estado', 1) // <--- SOLO CLIENTES ACTIVOS
+				.single();
+			
+			if (data) {
+				document.getElementById('nombreCliente').value = data.razon_social;
+			} else {
+				document.getElementById('nombreCliente').value = "Cliente no encontrado o Inactivo";
+			}
+		});
+
+        // 3. FUNCIONES DE PREVISUALIZACIÓN Y ELIMINACIÓN
+        function previsualizar(input, idImg) {
+            const wrapper = document.getElementById('wrapper-' + idImg);
+            const img = document.getElementById(idImg);
+            const label = document.getElementById('label-' + input.id);
+
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    img.src = e.target.result;
+                    wrapper.classList.remove('hidden');
+                    label.classList.add('hidden');
+                }
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        function eliminarFoto(idInput, idWrapper) {
+            document.getElementById(idInput).value = ""; 
+            document.getElementById(idWrapper).classList.add('hidden');
+            document.getElementById('label-' + idInput).classList.remove('hidden');
+        }
+
+        // 4. COMPRESIÓN
+        async function procesarImagen(archivo) {
+            if (!archivo) return null;
+            const opciones = { maxSizeMB: 0.3, maxWidthOrHeight: 1280, useWebWorker: true };
+            try {
+                return await imageCompression(archivo, opciones);
+            } catch (error) {
+                console.error("Error comprimiendo:", error);
+                return archivo;
+            }
+        }
+        
+        // 5. LÓGICA DE GUARDADO CON VALIDACIONES
+		async function guardarDespacho() {
+			const ordenInput = document.getElementById('orden');
+			const nitInput = document.getElementById('nit');
+			const nombreCliente = document.getElementById('nombreCliente').value;
+
+			// A. Validar campos de texto
+			if (!ordenInput.value.trim()) {
+				alert("⚠️ El Número de Orden es obligatorio.");
+				ordenInput.focus();
+				return;
+			}
+
+			if (!nitInput.value.trim()) {
+				alert("⚠️ El NIT del Cliente es obligatorio.");
+				nitInput.focus();
+				return;
+			}
+
+			// B. Validar si el cliente existe (basado en el autocompletado)
+			if (!nombreCliente || nombreCliente === "Cliente no encontrado") {
+				alert("⚠️ No puedes registrar un despacho para un cliente inexistente. Verifica el NIT.");
+				nitInput.focus();
+				return;
+			}
+
+			// C. Validar que haya al menos una foto adjunta
+			const foto1 = document.getElementById('foto1').files[0];
+			const foto2 = document.getElementById('foto2').files[0];
+			const foto3 = document.getElementById('foto3').files[0];
+
+			if (!foto1 && !foto2 && !foto3) {
+				alert("📸 Debes adjuntar al menos una fotografía del despacho.");
+				return;
+			}
+
+			// --- Si pasa las validaciones, procedemos al guardado ---
+
+			const btn = document.getElementById('btnGuardar');
+			btn.innerText = "⏳ COMPRIMIENDO Y SUBIENDO...";
+			btn.disabled = true;
+			btn.classList.replace('bg-green-600', 'bg-gray-400');
+
+			try {
+				const fotosInputs = ['foto1', 'foto2', 'foto3'];
+				const urlsFotos = [];
+
+				for (let i = 0; i < fotosInputs.length; i++) {
+					const archivoOriginal = document.getElementById(fotosInputs[i]).files[0];
+
+					if (archivoOriginal) {
+						const archivoComprimido = await procesarImagen(archivoOriginal);
+						const nombreArchivo = `${ordenInput.value.trim()}_${Date.now()}_${i+1}.jpg`;
+
+						const { data, error } = await _supabase.storage
+							.from('fotos-despachos')
+							.upload(`public/${nombreArchivo}`, archivoComprimido);
+
+						if (error) throw error;
+
+						const { data: urlData } = _supabase.storage
+							.from('fotos-despachos')
+							.getPublicUrl(`public/${nombreArchivo}`);
+						
+						urlsFotos.push(urlData.publicUrl);
+					} else {
+						urlsFotos.push(null);
+					}
+				}
+
+				const { error: dbError } = await _supabase
+					.from('despachos')
+					.insert([{
+						numero_orden: ordenInput.value.trim(),
+						nit_cliente: nitInput.value.trim(),
+						url_foto1: urlsFotos[0],
+						url_foto2: urlsFotos[1],
+						url_foto3: urlsFotos[2],
+						creado_por: usuarioActivo.id_acceso 
+					}]);
+
+				if (dbError) throw dbError;
+
+				alert("✅ Registro guardado exitosamente.");
+				location.reload();
+
+			} catch (err) {
+				alert("❌ Error al guardar: " + err.message);
+			} finally {
+				btn.innerText = "GUARDAR REGISTRO";
+				btn.disabled = false;
+				btn.classList.replace('bg-gray-400', 'bg-green-600');
+			}
+		}
+    </script>
+</body>
+</html>
