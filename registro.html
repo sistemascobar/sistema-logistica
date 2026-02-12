@@ -14,6 +14,18 @@
 </head>
 <body class="bg-gray-100 p-4">
 
+	<nav class="bg-blue-600 text-white p-4 shadow-md flex justify-between items-center mb-6">
+		<div class="flex items-center gap-2">
+			<span class="text-lg font-bold">📦 Registro Despachos</span>
+		</div>
+		<div class="flex items-center gap-4">
+			<span id="labelUsuario" class="text-sm border-r pr-4 hidden sm:inline">Cargando...</span>
+			<button onclick="cerrarSesion()" class="bg-red-500 hover:bg-red-600 px-3 py-1 rounded text-sm font-bold transition">
+				Cerrar Sesión
+			</button>
+		</div>
+	</nav>
+
     <div class="max-w-md mx-auto bg-white p-6 rounded-xl shadow-lg">
         <h2 class="text-2xl font-bold mb-4 text-blue-600 text-center">Nuevo Despacho</h2>
         
@@ -70,6 +82,13 @@
 			alert("No tienes permisos para esta sección");
 			window.location.href = "index.html";
 		}
+		
+		//MOSTRAR NOMBRE DEL USUARIO
+		document.addEventListener('DOMContentLoaded', () => {
+			if (usuarioActivo) {
+				document.getElementById('labelUsuario').innerText = usuarioActivo.nombre_completo;
+			}
+		});
 
         // 2. LÓGICA AUTOCOMPLETAR CLIENTE
 		document.getElementById('nit').addEventListener('blur', async (e) => {
@@ -217,6 +236,14 @@
 				btn.disabled = false;
 				btn.classList.replace('bg-gray-400', 'bg-green-600');
 			}
+		}
+		
+		// 6. FUNCIÓN PARA CERRAR SESIÓN
+		function cerrarSesion() {
+			// Limpiamos los datos del navegador
+			localStorage.clear();
+			// Redirigimos al Login
+			window.location.href = "index.html"; 
 		}
     </script>
 </body>

@@ -9,12 +9,15 @@
 </head>
 <body class="bg-gray-100 min-h-screen">
 
-    <nav class="bg-slate-800 text-white p-4 shadow-lg flex justify-between items-center">
+    <nav class="bg-blue-700 text-white p-4 shadow-md flex justify-between items-center">
         <div class="flex items-center gap-4">
             <a href="admin.html" class="text-sm bg-slate-700 px-3 py-1 rounded hover:bg-slate-600">← Volver a Búsqueda</a>
             <h1 class="font-bold">Panel de Configuración</h1>
         </div>
-        <button onclick="cerrarSesion()" class="text-sm text-red-400 font-medium">Cerrar Sesión</button>
+		<div class="flex items-center gap-4">
+			<span id="adminName" class="text-sm border-r border-slate-600 pr-4 text-slate-300 hidden md:inline">Administrador</span>
+			<button onclick="cerrarSesion()" class="bg-red-500 hover:bg-red-600 px-3 py-1 rounded text-sm transition">Cerrar Sesión</button>
+		</div>
     </nav>
 
     <div class="max-w-5xl mx-auto p-6">
@@ -89,10 +92,26 @@
     </div>
 
     <script>
+		// CAPA DE SEGURIDAD (Validación de acceso)
+		const usuarioActivo = JSON.parse(localStorage.getItem('usuarioLogueado'));
+
+		if (!usuarioActivo) {
+			// Si no hay sesión, al login
+			window.location.href = "index.html"; 
+		} else if (usuarioActivo.rol !== 'admin') {
+			// Si no es admin, no puede estar aquí
+			alert("Acceso denegado: Se requieren permisos de administrador.");
+			window.location.href = "admin.html"; // Lo regresamos a búsqueda
+		}
+	
         // REEMPLAZA CON TUS CREDENCIALES
         const _supabase = supabase.createClient('https://bhqncczvzykevyfaygiq.supabase.co', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJocW5jY3p2enlrZXZ5ZmF5Z2lxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA4MTk3MDgsImV4cCI6MjA4NjM5NTcwOH0.4d22pehxLRlce9r4xkvkryk0WQ_pMs5ijHuOuZCoexg');
 
         document.addEventListener('DOMContentLoaded', () => {
+		if (usuarioActivo) {
+			document.getElementById('adminName').innerText = usuarioActivo.nombre_completo;
+		}
+		
             cargarUsuarios();
             cargarClientes();
         });
@@ -186,7 +205,7 @@
             else { cargarUsuarios(); cargarClientes(); }
         }
 
-        function cerrarSesion() { localStorage.clear(); window.location.href = "login.html"; }
+        function cerrarSesion() { localStorage.clear(); window.location.href = "index.html"; }
     </script>
 </body>
 </html>
